@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Sky Rush — 3D Platformer</title>
+<script src="https://code.playcanvas.com/playcanvas-stable.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a1a;overflow:hidden;font-family:'Segoe UI',Arial,sans-serif;user-select:none}
+#cv{display:block;width:100vw;height:100vh;touch-action:none}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(5,5,20,.92);z-index:30;color:#fff}
+#title{font-size:74px;font-weight:900;letter-spacing:6px;
+  background:linear-gradient(90deg,#00ccff,#aa44ff,#ff44aa,#00ccff);
+  background-size:300% auto;animation:shift 4s linear infinite;
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px}
+@keyframes shift{to{background-position:300% center}}
+.sub{color:#556;font-size:14px;letter-spacing:4px;margin-bottom:28px}
+.ctrl{color:#445;font-size:13px;line-height:2.2;text-align:center;
+  border:1px solid #223;border-radius:10px;padding:14px 36px;margin-bottom:22px;
+  background:rgba(0,100,200,.06)}
+.gbtn{padding:13px 52px;font-size:19px;font-weight:700;
+  background:linear-gradient(135deg,#0055cc,#0099ff);color:#fff;
+  border:none;border-radius:10px;cursor:pointer;
+  box-shadow:0 4px 28px rgba(0,100,255,.5);transition:transform .12s,box-shadow .12s;margin:4px}
+.gbtn:hover{transform:scale(1.06);box-shadow:0 6px 36px rgba(0,150,255,.7)}
+.gbtn:active{transform:scale(.97)}
+.gbtn.sec{background:linear-gradient(135deg,#330055,#770099)}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:20;display:none}
+.hbox{position:absolute;background:rgba(0,0,20,.78);border:1px solid rgba(100,150,255,.15);
+  border-radius:10px;padding:8px 14px;color:#fff}
+.hlbl{font-size:10px;letter-spacing:3px;color:#446;margin-bottom:4px}
+#score-box{top:16px;left:16px}
+#score-val{font-size:32px;font-weight:900;color:#00ccff;font-family:monospace}
+#coins-left{font-size:12px;color:#558;margin-top:2px}
+#lives-box{top:16px;left:50%;transform:translateX(-50%)}
+#lives-val{font-size:22px;color:#ff44aa;letter-spacing:4px}
+#timer-box{top:16px;right:16px;font-size:18px;font-family:monospace;color:#557}
+#msg{position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);
+  font-size:48px;font-weight:900;font-family:monospace;
+  text-shadow:0 0 40px currentColor;pointer-events:none;z-index:25;display:none}
+#controls-hint{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);
+  color:rgba(100,150,255,.3);font-size:12px;letter-spacing:2px;font-family:monospace;display:none}
+/* finish screen extra */
+#fin-score{font-size:42px;color:#00ccff;font-family:monospace;margin:14px 0 6px}
+#fin-time{font-size:22px;color:#aa44ff;font-family:monospace;margin-bottom:26px}
+#fin-title{font-size:60px;font-weight:900;margin-bottom:10px}
+#fin-msg{color:#446;font-size:16px;margin-bottom:6px;text-align:center;max-width:420px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="start-ov" class="ov">
+  <div id="title">SKY RUSH</div>
+  <div class="sub">3D PLATFORMER  •  PLAYCANVAS  •  CRYSTAL WORLD</div>
+  <div class="ctrl">
+    W A S D / Arrow keys &nbsp;—&nbsp; Run<br>
+    Space &nbsp;—&nbsp; Jump (double-jump allowed)<br>
+    Collect all 12 Crystal Shards &amp; reach the portal
+  </div>
+  <button class="gbtn" id="btn-start">START GAME</button>
+</div>
+
+<div id="pause-ov" class="ov" style="display:none">
+  <div style="font-size:50px;font-weight:900;color:#446;margin-bottom:12px">PAUSED</div>
+  <button class="gbtn" id="btn-resume">RESUME</button>
+</div>
+
+<div id="finish-ov" class="ov" style="display:none">
+  <div id="fin-title"></div>
+  <div id="fin-msg"></div>
+  <div id="fin-score"></div>
+  <div id="fin-time"></div>
+  <div style="display:flex;gap:12px">
+    <button class="gbtn" id="btn-again">PLAY AGAIN</button>
+  </div>
+</div>
+
+<div id="hud">
+  <div class="hbox" id="score-box">
+    <div class="hlbl">CRYSTALS</div>
+    <div id="score-val">0</div>
+    <div id="coins-left">0 remaining</div>
+  </div>
+  <div class="hbox" id="lives-box">
+    <div class="hlbl">LIVES</div>
+    <div id="lives-val">♥ ♥ ♥</div>
+  </div>
+  <div class="hbox" id="timer-box">00:00</div>
+</div>
+<div id="msg"></div>
+<div id="controls-hint">W A S D — Move &nbsp;|&nbsp; SPACE — Jump</div>
+
+<script>
+// ── PlayCanvas bootstrap ────────────────────────────────────────────
+const canvas = document.getElementById('cv');
+const app = new pc.Application(canvas, {
+  mouse:    new pc.Mouse(document.body),
+  keyboard: new pc.Keyboard(window),
+  touch:    window.ontouchstart !== undefined ? new pc.TouchDevice(canvas) : null,
+});
+app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+app.setCanvasResolution(pc.RESOLUTION_AUTO);
+
+// ── Scene globals ──────────────────────────────────────────────────
+let gameActive = false, gameOver = false;
+let score = 0, lives = 3, elapsed = 0;
+let platforms = [];   // {entity, cx,cy,cz, hw,hh,hd, moving, rotY}
+let crystals  = [];   // {entity, collected}
+let playerEnt = null, cameraEnt = null, portalEnt = null;
+const SPAWN = new pc.Vec3(0, 3, 0);
+const TOTAL_CRYSTALS = 12;
+let msgTimer = null;
+
+const $ = id => document.getElementById(id);
+
+function fmtTime(s){
+  const m=Math.floor(s/60).toString().padStart(2,'0');
+  const sec=Math.floor(s%60).toString().padStart(2,'0');
+  return m+':'+sec;
+}
+function showMsg(txt,col,dur){
+  const el=$('msg'); el.textContent=txt; el.style.color=col; el.style.display='block';
+  clearTimeout(msgTimer);
+  msgTimer=setTimeout(()=>el.style.display='none',dur||1800);
+}
+
+// ── Materials ──────────────────────────────────────────────────────
+function mat(r,g,b,emR,emG,emB,metal,rough){
+  const m=new pc.StandardMaterial();
+  m.diffuse.set(r,g,b);
+  if(emR!==undefined){ m.emissive.set(emR,emG,emB); m.emissiveIntensity=0.35; }
+  m.metalness  = metal||0;
+  m.gloss      = 1-(rough!==undefined?rough:0.8);
+  m.useMetalness=true;
+  m.update();
+  return m;
+}
+
+// ── Create box entity ──────────────────────────────────────────────
+function mkBox(cx,cy,cz,sx,sy,sz,material,castSh,recvSh){
+  const e=new pc.Entity();
+  e.addComponent('model',{type:'box',castShadows:castSh!==false,receiveShadows:recvSh!==false});
+  e.model.material=material;
+  e.setLocalScale(sx,sy,sz);
+  e.setPosition(cx,cy,cz);
+  app.root.addChild(e);
+  return e;
+}
+
+// ── Lights ────────────────────────────────────────────────────────
+function buildLights(){
+  // Directional sun
+  const sun=new pc.Entity('sun');
+  sun.addComponent('light',{
+    type:'directional',color:new pc.Color(.9,.85,1),intensity:1.2,
+    castShadows:true,shadowBias:0.2,normalOffsetBias:0.05,
+    shadowDistance:60,shadowResolution:1024
+  });
+  sun.setEulerAngles(50,-30,0);
+  app.root.addChild(sun);
+
+  // Sky-blue ambient point
+  const amb=new pc.Entity('amb');
+  amb.addComponent('light',{type:'point',color:new pc.Color(.2,.5,1),intensity:0.6,range:200,castShadows:false});
+  amb.setPosition(0,30,0);
+  app.root.addChild(amb);
+}
+
+// ── Level geometry ─────────────────────────────────────────────────
+// Platform data: [cx,cy,cz, sx,sy,sz, r,g,b, movX,movAmp,movSpd, rotSpd]
+const PLAT_DATA=[
+  // x    y    z    sx   sy  sz   r    g    b   movX amp spd rotSpd
+  [  0,   1,   0,  8,  0.5, 8,  .4,  .3,  .9,  0,  0,  0,  0],   // 0 start
+  [  5,   2,  -5,  3,  0.5, 3,  .3,  .8,  .5,  0,  0,  0,  0],   // 1
+  [ 10,   3,  -9,  3,  0.5, 3,  .8,  .4,  .3,  1, 2.5, 1.2,  0],  // 2 moving X
+  [ 15,   4,  -6,  4,  0.5, 4,  .5,  .3,  .9,  0,  0,  0, 35],   // 3 rotating
+  [ 20,   5, -10,  3,  0.5, 3,  .9,  .8,  .2,  0,  0,  0,  0],   // 4
+  [ 24,   6,  -6,  3,  0.5, 3,  .2,  .9,  .8,  0, 2.0, 1.5,  0],  // 5 moving Z
+  [ 28,   7, -10,  4,  0.5, 4,  .8,  .2,  .7,  0,  0,  0,  0],   // 6
+  [ 33,   8,  -7,  3,  0.5, 3,  .3,  .6,  1.,  1, 2.0, 2.0,  0],  // 7 moving
+  [ 38,   9, -11,  3,  0.5, 3,  .9,  .5,  .2,  0,  0,  0, 45],   // 8 rotating
+  [ 42,  10,  -7,  5,  0.5, 5,  .5,  .9,  .5,  0,  0,  0,  0],   // 9 big
+  [ 47,  11, -11,  3,  0.5, 3,  1., .3,   .6,  0, 1.5, 1.8,  0],  // 10 moving
+  [ 52,  12,  -7,  4,  0.5, 4,  .6,  .4,  1.,  0,  0,  0,  0],   // 11
+  [ 56,  13, -11,  3,  0.5, 3,  .9,  .8,  .3,  0,  0,  0,  0],   // 12
+  [ 60,  14,  -7,  8,  0.5, 8,  .4,  .9,  .9,  0,  0,  0,  0],   // 13 goal
+];
+
+// Crystal positions (above each non-start platform)
+const CRYSTAL_PLATS=[1,2,3,4,5,6,7,8,9,10,11,12];
+
+function buildLevel(){
+  platforms=[];
+  crystals=[];
+
+  // Sky background planes (decorative)
+  const skyMat=mat(.05,.07,.18);
+  mkBox(0,-2,0, 200,.1,200, skyMat,false,true);  // ground death plane visual
+
+  PLAT_DATA.forEach((pd,idx)=>{
+    const [cx,cy,cz,sx,sy,sz,r,g,b,movX,movAmp,movSpd,rotSpd]=pd;
+    const pMat=mat(r,g,b,r*.5,g*.5,b*.5,.1,.6);
+    const ent=mkBox(cx,cy,cz,sx,sy,sz,pMat);
+
+    // Edge glow strips
+    const glowMat=new pc.StandardMaterial();
+    glowMat.emissive.set(r,g,b); glowMat.emissiveIntensity=1.2; glowMat.update();
+    const edge=mkBox(cx,cy+sy/2+.05,cz, sx,0.08,sz, glowMat,false,false);
+
+    platforms.push({
+      ent, cx,cy,cz,hw:sx/2,hh:sy/2,hd:sz/2,
+      ox:cx, oz:cz,  // original position
+      movX, movAmp, movSpd, movPhase:Math.random()*Math.PI*2,
+      rotSpd, edge,
+      isZ: movX===0 && movAmp>0  // Z-axis mover if movX flag is 0 but has amplitude
+    });
+
+    // Crystal above platform
+    if(CRYSTAL_PLATS.includes(idx)){
+      const cEnt=new pc.Entity('crystal_'+idx);
+      cEnt.addComponent('model',{type:'cone',castShadows:true});
+      const cMat=new pc.StandardMaterial();
+      cMat.diffuse.set(0,0.8,1); cMat.emissive.set(0,0.5,0.8);
+      cMat.emissiveIntensity=1.5; cMat.update();
+      cEnt.model.material=cMat;
+      cEnt.setLocalScale(.5,.8,.5);
+      cEnt.setPosition(cx, cy+sy/2+.8, cz);
+      app.root.addChild(cEnt);
+
+      // Light
+      const cLight=new pc.Entity();
+      cLight.addComponent('light',{type:'point',color:new pc.Color(0,.8,1),intensity:1,range:3,castShadows:false});
+      cLight.setPosition(cx,cy+sy/2+1,cz);
+      app.root.addChild(cLight);
+
+      crystals.push({ent:cEnt,light:cLight,collected:false,platIdx:idx});
+    }
+  });
+
+  // Portal at the end (last platform)
+  const last=PLAT_DATA[PLAT_DATA.length-1];
+  portalEnt=new pc.Entity('portal');
+  portalEnt.addComponent('model',{type:'cylinder',castShadows:false});
+  const pMat=new pc.StandardMaterial();
+  pMat.emissive.set(.2,1,.6); pMat.emissiveIntensity=2.5;
+  pMat.opacity=.7; pMat.blendType=pc.BLEND_ADDITIVE; pMat.update();
+  portalEnt.model.material=pMat;
+  portalEnt.setLocalScale(3,.2,3);
+  portalEnt.setPosition(last[0],last[1]+last[4]/2+.15,last[2]);
+  app.root.addChild(portalEnt);
+
+  // Portal light
+  const ptL=new pc.Entity();
+  ptL.addComponent('light',{type:'point',color:new pc.Color(.2,1,.6),intensity:3,range:8,castShadows:false});
+  ptL.setPosition(last[0],last[1]+2,last[2]);
+  app.root.addChild(ptL);
+
+  // Decorative floating crystals in sky
+  for(let i=0;i<20;i++){
+    const fx=Math.random()*70-5, fy=5+Math.random()*20, fz=-Math.random()*15-3;
+    const dMat=new pc.StandardMaterial();
+    const hue=Math.random();
+    dMat.diffuse.set(hue,.5,1-hue);
+    dMat.emissive.set(hue*.5,.3,(1-hue)*.5);
+    dMat.emissiveIntensity=.8; dMat.opacity=.4;
+    dMat.blendType=pc.BLEND_ADDITIVE; dMat.update();
+    const d=new pc.Entity();
+    d.addComponent('model',{type:'cone',castShadows:false});
+    d.model.material=dMat;
+    const s=.15+Math.random()*.3;
+    d.setLocalScale(s,s*2,s);
+    d.setPosition(fx,fy,fz);
+    app.root.addChild(d);
+  }
+}
+
+// ── Player ─────────────────────────────────────────────────────────
+const PSPD=8, GRAV=22, JUMP_V=9, JUMP2_V=7.5, PRAD=.38, PH=.9;
+
+const PlayerScript=pc.createScript('player');
+PlayerScript.prototype.initialize=function(){
+  this.vel=new pc.Vec3();
+  this.onGround=false;
+  this.jumpCount=0;
+  this.spaceWas=false;
+  this.facing=0;
+};
+
+PlayerScript.prototype.update=function(dt){
+  if(!gameActive) return;
+  const kb=this.app.keyboard;
+  const pos=this.entity.getPosition().clone();
+
+  // Horizontal input
+  let dx=0,dz=0;
+  if(kb.isPressed(pc.KEY_A)||kb.isPressed(pc.KEY_LEFT))  dx-=1;
+  if(kb.isPressed(pc.KEY_D)||kb.isPressed(pc.KEY_RIGHT)) dx+=1;
+  if(kb.isPressed(pc.KEY_W)||kb.isPressed(pc.KEY_UP))    dz-=1;
+  if(kb.isPressed(pc.KEY_S)||kb.isPressed(pc.KEY_DOWN))  dz+=1;
+
+  if(dx!==0||dz!==0){
+    const len=Math.sqrt(dx*dx+dz*dz);
+    dx/=len; dz/=len;
+    this.facing=Math.atan2(dx,dz)*180/Math.PI;
+    this.entity.setEulerAngles(0,this.facing,0);
+  }
+
+  this.vel.x=dx*PSPD; this.vel.z=dz*PSPD;
+
+  // Jump
+  const spaceNow=kb.isPressed(pc.KEY_SPACE);
+  if(spaceNow&&!this.spaceWas){
+    if(this.onGround){
+      this.vel.y=JUMP_V; this.onGround=false; this.jumpCount=1;
+      showMsg('','',0);
+    } else if(this.jumpCount===1){
+      this.vel.y=JUMP2_V; this.jumpCount=2;
+      showMsg('DOUBLE JUMP','#aa44ff',800);
+    }
+  }
+  this.spaceWas=spaceNow;
+
+  // Gravity
+  if(!this.onGround) this.vel.y-=GRAV*dt;
+  else this.vel.y=Math.max(this.vel.y,-.5);
+
+  // Integrate
+  pos.x+=this.vel.x*dt; pos.y+=this.vel.y*dt; pos.z+=this.vel.z*dt;
+
+  // Platform collision
+  this.onGround=false;
+  platforms.forEach(p=>{
+    const pcx=p.ent.getPosition().x;
+    const pcy=p.ent.getPosition().y;
+    const pcz=p.ent.getPosition().z;
+    const ox2=Math.abs(pos.x-pcx)-(p.hw+PRAD);
+    const oy2=Math.abs(pos.y-pcy)-(p.hh+PH);
+    const oz2=Math.abs(pos.z-pcz)-(p.hd+PRAD);
+    if(ox2<0&&oy2<0&&oz2<0){
+      // Land on top
+      const fromAbove=pos.y-(p.hh+PH)>=pcy-0.35;
+      if(fromAbove&&this.vel.y<=0){
+        pos.y=pcy+p.hh+PH;
+        this.vel.y=0; this.onGround=true; this.jumpCount=0;
+      } else {
+        // Side push
+        if(ox2>oy2&&ox2>oz2) pos.x+=(pos.x>pcx?1:-1)*(-ox2+.01);
+        else if(oz2>oy2)     pos.z+=(pos.z>pcz?1:-1)*(-oz2+.01);
+      }
+    }
+  });
+
+  this.entity.setPosition(pos);
+
+  // Bobbing animation when idle
+  if(dx===0&&dz===0&&this.onGround){
+    const e=this.entity.getEulerAngles();
+    this.entity.setEulerAngles(Math.sin(elapsed*3)*.5,e.y,0);
+  }
+
+  // Fall death
+  if(pos.y<-10){
+    loseLife(this);
+  }
+
+  // Crystal collection
+  crystals.forEach(c=>{
+    if(c.collected) return;
+    const cpos=c.ent.getPosition();
+    const dist=pos.distance(cpos);
+    if(dist<1.1){
+      c.collected=true;
+      c.ent.destroy(); c.light.destroy();
+      score++;
+      updateHUD();
+      showMsg('+1 CRYSTAL','#00ccff',1000);
+      if(score>=TOTAL_CRYSTALS) showMsg('GET TO THE PORTAL','#00ff88',2500);
+    }
+  });
+
+  // Portal win
+  if(portalEnt&&score>=TOTAL_CRYSTALS){
+    const ppos=portalEnt.getPosition();
+    if(pos.distance(ppos)<2.5){
+      endGame(true);
+    }
+  }
+};
+
+function loseLife(script){
+  lives--;
+  updateHUD();
+  if(lives<=0){
+    endGame(false);
+  } else {
+    showMsg('x'+lives+' LIVES','#ff44aa',1500);
+    script.entity.setPosition(SPAWN.clone());
+    script.vel.set(0,0,0);
+  }
+}
+
+// ── Camera script ──────────────────────────────────────────────────
+const CamScript=pc.createScript('cam');
+CamScript.prototype.initialize=function(){
+  this.offset=new pc.Vec3(-5,6,10);
+  this.angle=0;
+};
+CamScript.prototype.update=function(dt){
+  if(!playerEnt) return;
+  const pp=playerEnt.getPosition();
+  const target=new pc.Vec3(
+    pp.x+this.offset.x,
+    pp.y+this.offset.y,
+    pp.z+this.offset.z
+  );
+  const cur=this.entity.getPosition();
+  const lerped=new pc.Vec3(
+    cur.x+(target.x-cur.x)*dt*4,
+    cur.y+(target.y-cur.y)*dt*3.5,
+    cur.z+(target.z-cur.z)*dt*4
+  );
+  this.entity.setPosition(lerped);
+  this.entity.lookAt(new pc.Vec3(pp.x,pp.y+1,pp.z));
+};
+
+// ── Platform animation script ──────────────────────────────────────
+const PlatScript=pc.createScript('platAnim');
+PlatScript.attributes.add('platIdx',{type:'number',default:0});
+PlatScript.prototype.update=function(dt){
+  const p=platforms[this.platIdx];
+  if(!p) return;
+  const t=elapsed;
+  if(p.movAmp>0){
+    if(p.movX){
+      // Move on X axis
+      const nx=p.ox+Math.sin(t*p.movSpd+p.movPhase)*p.movAmp;
+      p.ent.setPosition(nx,p.cy,p.cz);
+      if(p.edge) p.edge.setPosition(nx,p.cy+p.hh+.05,p.cz);
+    } else {
+      // Move on Z axis
+      const nz=p.oz+Math.sin(t*p.movSpd+p.movPhase)*p.movAmp;
+      p.ent.setPosition(p.cx,p.cy,nz);
+      if(p.edge) p.edge.setPosition(p.cx,p.cy+p.hh+.05,nz);
+    }
+  }
+  if(p.rotSpd){
+    const ea=p.ent.getEulerAngles();
+    p.ent.setEulerAngles(ea.x, ea.y+p.rotSpd*dt, ea.z);
+    if(p.edge){ const e2=p.edge.getEulerAngles(); p.edge.setEulerAngles(e2.x,e2.y+p.rotSpd*dt,e2.z); }
+  }
+};
+
+// ── HUD update ─────────────────────────────────────────────────────
+function updateHUD(){
+  $('score-val').textContent=score;
+  $('coins-left').textContent=(TOTAL_CRYSTALS-score)+' remaining';
+  $('lives-val').textContent='♥ '.repeat(lives).trim();
+  $('timer-box').textContent=fmtTime(elapsed);
+}
+
+// ── End game ───────────────────────────────────────────────────────
+function endGame(win){
+  gameActive=false;
+  $('hud').style.display='none';
+  $('controls-hint').style.display='none';
+  $('fin-title').textContent=win?'🏆 YOU WIN!':'💀 GAME OVER';
+  $('fin-title').style.color=win?'#ffdd00':'#8899ff';
+  $('fin-msg').textContent=win?'You collected all crystals and reached the portal!'
+                               :'You ran out of lives. Better luck next time!';
+  $('fin-score').textContent='Crystals: '+score+' / '+TOTAL_CRYSTALS;
+  $('fin-time').textContent='Time: '+fmtTime(elapsed);
+  $('finish-ov').style.display='flex';
+}
+
+// ── Reset ──────────────────────────────────────────────────────────
+function resetGame(){
+  // Destroy everything and rebuild
+  while(app.root.children.length){ app.root.children[0].destroy(); }
+  score=0; lives=3; elapsed=0; gameOver=false;
+  buildLights(); buildLevel(); buildPlayer(); buildCamera();
+  $('hud').style.display='block';
+  $('controls-hint').style.display='block';
+  updateHUD(); gameActive=true;
+}
+
+// ── Build player ───────────────────────────────────────────────────
+function buildPlayer(){
+  playerEnt=new pc.Entity('player');
+  playerEnt.addComponent('model',{type:'capsule',castShadows:true});
+  const pMat=new pc.StandardMaterial();
+  pMat.diffuse.set(.2,.5,1); pMat.emissive.set(.05,.2,.5); pMat.emissiveIntensity=.5;
+  pMat.metalness=.3; pMat.gloss=.7; pMat.useMetalness=true; pMat.update();
+  playerEnt.model.material=pMat;
+  playerEnt.setLocalScale(.8,1.8,.8);
+  playerEnt.setPosition(SPAWN.x,SPAWN.y,SPAWN.z);
+  playerEnt.addComponent('script');
+  playerEnt.script.create('player');
+  app.root.addChild(playerEnt);
+
+  // Player light
+  const pl=new pc.Entity();
+  pl.addComponent('light',{type:'point',color:new pc.Color(.3,.6,1),intensity:.8,range:4,castShadows:false});
+  pl.setPosition(0,1,0);
+  playerEnt.addChild(pl);
+
+  // Assign platform anim scripts
+  platforms.forEach((p,i)=>{
+    if(p.movAmp>0||p.rotSpd){
+      p.ent.addComponent('script');
+      p.ent.script.create('platAnim',{attributes:{platIdx:i}});
+    }
+  });
+}
+
+// ── Build camera ───────────────────────────────────────────────────
+function buildCamera(){
+  cameraEnt=new pc.Entity('cam');
+  cameraEnt.addComponent('camera',{
+    clearColor:new pc.Color(.04,.06,.16),
+    farClip:200, fov:65
+  });
+  cameraEnt.addComponent('script');
+  cameraEnt.script.create('cam');
+  cameraEnt.setPosition(-5,7,10);
+  app.root.addChild(cameraEnt);
+
+  // Fog (via camera background)
+  app.scene.fog = pc.FOG_LINEAR;
+  app.scene.fogStart = 40;
+  app.scene.fogEnd = 120;
+  app.scene.fogColor = new pc.Color(.04,.06,.16);
+  app.scene.ambientLight = new pc.Color(.04,.08,.14);
+}
+
+// ── App update loop ────────────────────────────────────────────────
+app.on('update', function(dt){
+  if(gameActive){
+    elapsed+=dt;
+    updateHUD();
+  }
+  // Animate crystals
+  crystals.forEach((c,i)=>{
+    if(!c.collected&&c.ent){
+      const pos=c.ent.getPosition();
+      c.ent.setPosition(pos.x, pos.y, pos.z);
+      c.ent.rotateLocal(0, 60*dt, 0);
+    }
+  });
+  // Animate portal
+  if(portalEnt){
+    portalEnt.rotateLocal(0,45*dt,0);
+  }
+});
+
+// ── UI Buttons ─────────────────────────────────────────────────────
+$('btn-start').addEventListener('click',()=>{
+  $('start-ov').style.display='none';
+  app.start();
+  buildLights(); buildLevel(); buildPlayer(); buildCamera();
+  $('hud').style.display='block';
+  $('controls-hint').style.display='block';
+  updateHUD(); gameActive=true;
+});
+$('btn-resume').addEventListener('click',()=>{
+  $('pause-ov').style.display='none'; gameActive=true;
+});
+$('btn-again').addEventListener('click',()=>{
+  $('finish-ov').style.display='none'; resetGame();
+});
+
+// Prevent space scroll
+window.addEventListener('keydown',e=>{ if(e.code==='Space') e.preventDefault(); });
+</script>
+</body>
+</html>

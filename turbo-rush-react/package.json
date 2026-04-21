@@ -1,0 +1,9 @@
+{
+  "name": "turbo-rush-react",
+  "version": "1.0.0",
+  "description": "Turbo Rush 3D — React + Three.js r160 racing game with advanced graphics",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node serve.js", "serve": "node serve.js" },
+  "engines": { "node": ">=18" }
+}

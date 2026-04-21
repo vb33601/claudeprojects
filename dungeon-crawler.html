@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Dungeon Crawler</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;overflow:hidden;font-family:'Segoe UI',Arial,sans-serif;user-select:none;color:#fff}
+/* Overlays */
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;background:rgba(0,0,8,.95);z-index:40}
+#gtitle{font-size:68px;font-weight:900;letter-spacing:6px;
+  background:linear-gradient(90deg,#cc4400,#ff9900,#cc4400);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px}
+.gsub{color:#664422;font-size:13px;letter-spacing:4px;margin-bottom:22px}
+.ctrl-box{color:#555;font-size:13px;line-height:2.1;text-align:center;
+  border:1px solid #1e1e1e;border-radius:10px;padding:12px 34px;margin-bottom:16px;
+  background:rgba(255,255,255,.025)}
+.obj-text{max-width:440px;text-align:center;font-size:12.5px;color:#665533;
+  line-height:1.8;margin-bottom:26px}
+.obj-text b{color:#aa7722}
+.gbtn{padding:12px 48px;font-size:18px;font-weight:700;
+  background:linear-gradient(135deg,#882200,#cc4400);color:#fff;
+  border:none;border-radius:10px;cursor:pointer;
+  box-shadow:0 4px 28px rgba(200,60,0,.5);transition:transform .12s,box-shadow .12s;margin:4px}
+.gbtn:hover{transform:scale(1.06);box-shadow:0 6px 36px rgba(200,80,0,.7)}
+.gbtn:active{transform:scale(.97)}
+.gbtn.s2{background:linear-gradient(135deg,#112244,#224488);
+  box-shadow:0 4px 20px rgba(50,80,200,.4);font-size:15px;padding:10px 28px}
+#fin-title{font-size:58px;font-weight:900;margin-bottom:12px}
+#fin-sub{color:#555;font-size:15px;max-width:400px;text-align:center;margin-bottom:8px}
+#fin-time{font-size:32px;font-family:monospace;color:#cc9922;margin:12px 0 24px}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:20;display:none}
+.hb{position:absolute;background:rgba(0,0,0,.82);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 14px}
+.hl{font-size:9px;letter-spacing:3px;color:#444;margin-bottom:5px;font-weight:700}
+/* HP */
+#hp-w{top:16px;left:16px;min-width:155px}
+#hp-bg{width:100%;height:7px;background:rgba(255,255,255,.08);border-radius:4px;overflow:hidden}
+#hp-f{height:100%;border-radius:4px;background:#22cc55;transition:width .2s,background .4s}
+#hp-t{font-size:11px;color:#777;font-family:monospace;display:block;margin-top:4px}
+/* Room name */
+#rname{top:16px;left:50%;transform:translateX(-50%);
+  font-size:13px;font-weight:700;letter-spacing:3px;color:#cc8833;white-space:nowrap;padding:8px 22px}
+/* Timer */
+#timer{top:16px;right:16px;font-size:16px;font-family:monospace;color:#558}
+/* Mission log */
+#mlog{top:80px;right:16px;min-width:210px;max-width:240px}
+#mlog-title{font-size:9px;letter-spacing:3px;color:#444;margin-bottom:7px;font-weight:700}
+.mline{font-size:12px;line-height:1.7;padding:2px 0;border-bottom:1px solid rgba(255,255,255,.04);display:flex;gap:6px;align-items:flex-start}
+.mline:last-child{border-bottom:none}
+.mline.done{color:#447744;text-decoration:none}
+.mline.active{color:#ccaa44;font-weight:700}
+.mline.locked{color:#333}
+.mchk{min-width:14px;font-size:12px}
+/* Inventory */
+#inv{bottom:22px;left:16px;min-width:155px}
+#inv-empty{font-size:12px;color:#333;margin-top:3px}
+.inv-item{font-size:13px;margin-top:3px}
+.inv-item.key{color:#ffcc00}
+.inv-item.door{color:#88ffaa}
+/* Enemies */
+#en-box{bottom:22px;right:16px;text-align:center}
+#en-val{font-size:26px;font-weight:900;color:#cc3322;font-family:monospace}
+/* Crosshair */
+#xh{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:20px;height:20px;pointer-events:none;z-index:25;display:none}
+#xh:before{content:'';position:absolute;top:50%;left:0;width:100%;height:1px;background:rgba(255,255,255,.55);transform:translateY(-50%)}
+#xh:after{content:'';position:absolute;left:50%;top:0;width:1px;height:100%;background:rgba(255,255,255,.55);transform:translateX(-50%)}
+/* Hint */
+#hint{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);
+  background:rgba(0,0,0,.88);border:1px solid rgba(255,200,0,.4);border-radius:8px;
+  padding:7px 18px;color:#cc9922;font-size:12px;pointer-events:none;z-index:25;display:none}
+/* Flash */
+#flash{position:fixed;top:37%;left:50%;transform:translate(-50%,-50%);
+  font-size:38px;font-weight:900;font-family:monospace;text-shadow:0 0 34px currentColor;
+  pointer-events:none;z-index:26;display:none;white-space:nowrap}
+/* Damage */
+#dmg{position:fixed;inset:0;pointer-events:none;z-index:19;opacity:0;
+  background:radial-gradient(ellipse at center,transparent 25%,rgba(200,0,0,.65) 100%)}
+/* Click tip */
+#ctip{position:fixed;bottom:32px;left:50%;transform:translateX(-50%);
+  color:rgba(255,255,255,.22);font-size:11px;letter-spacing:3px;z-index:25;display:none;pointer-events:none}
+/* Mission notification popup */
+#mnote{position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);
+  background:rgba(0,0,0,.9);border:1px solid rgba(255,200,0,.5);border-radius:10px;
+  padding:12px 28px;text-align:center;pointer-events:none;z-index:27;display:none}
+#mnote-label{font-size:9px;letter-spacing:4px;color:#aa7722;margin-bottom:4px}
+#mnote-text{font-size:18px;font-weight:700;color:#ffcc00}
+/* Error */
+#err{display:none;position:fixed;inset:0;background:#000;color:#f66;
+  font-size:15px;padding:28px;font-family:monospace;z-index:99;white-space:pre-wrap;overflow:auto}
+</style>
+</head>
+<body>
+<div id="err"></div>
+
+<!-- START SCREEN -->
+<div id="sov" class="ov">
+  <div id="gtitle">DUNGEON CRAWLER</div>
+  <div class="gsub">FIRST PERSON  •  3 ROOMS  •  6 MISSIONS</div>
+  <div class="ctrl-box">
+    W A S D / Arrows — Move &nbsp;|&nbsp; Mouse — Look<br>
+    Space — Jump &nbsp;|&nbsp; E — Interact / unlock door<br>
+    Esc — Release mouse
+  </div>
+  <div class="obj-text">
+    <b>MISSIONS:</b> Reach the Guard Chamber · Find the Golden Key ·
+    Clear the Chamber · Unlock the Sanctum · Slay the Boss · Claim the Victory Orb
+  </div>
+  <button class="gbtn" id="btn-start">ENTER DUNGEON</button>
+</div>
+
+<!-- FINISH SCREEN -->
+<div id="fov" class="ov" style="display:none">
+  <div id="fin-title"></div>
+  <div id="fin-sub"></div>
+  <div id="fin-time"></div>
+  <div style="display:flex;gap:12px">
+    <button class="gbtn"    id="btn-again">TRY AGAIN</button>
+    <button class="gbtn s2" id="btn-menu">MENU</button>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hb" id="hp-w">
+    <div class="hl">HEALTH</div>
+    <div id="hp-bg"><div id="hp-f" style="width:100%"></div></div>
+    <span id="hp-t">100 / 100</span>
+  </div>
+  <div class="hb" id="rname">Entrance Hall</div>
+  <div class="hb" id="timer">00:00</div>
+  <!-- Mission Log -->
+  <div class="hb" id="mlog">
+    <div id="mlog-title">MISSIONS</div>
+    <div id="mlines"></div>
+  </div>
+  <div class="hb" id="inv">
+    <div class="hl">INVENTORY</div>
+    <div id="inv-empty">— empty —</div>
+    <div class="inv-item key" id="inv-key" style="display:none">🗝 Golden Key</div>
+    <div class="inv-item door" id="inv-door" style="display:none">🚪 Door Open</div>
+  </div>
+  <div class="hb" id="en-box">
+    <div class="hl">ENEMIES</div>
+    <div id="en-val">0/0</div>
+  </div>
+</div>
+<div id="xh"></div>
+<div id="hint"></div>
+<div id="flash"></div>
+<div id="dmg"></div>
+<div id="ctip">CLICK TO RESUME</div>
+<div id="mnote"><div id="mnote-label">MISSION COMPLETE</div><div id="mnote-text"></div></div>
+
+<script type="module">
+window.addEventListener('error',ev=>{
+  const e=document.getElementById('err');
+  e.style.display='block';
+  e.textContent='ERROR: '+ev.message+'\n'+ev.filename+':'+ev.lineno+'\n'+ev.error?.stack;
+});
+
+import * as THREE from 'https://esm.sh/three@0.160.0';
+import { PointerLockControls } from 'https://esm.sh/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
+
+// ═══ CONSTANTS ═══════════════════════════════════════════════════
+const WALL_H=4, EYE_H=1.7, PR=0.38, SPD=5.5, GRAV=14, JV=6, IR=2.2;
+
+// ═══ ROOM LAYOUT ═════════════════════════════════════════════════
+// Room 0 north wall z1=-8  ←→  Room 1 south wall z2=-8  (shared!)
+// Room 1 east  wall x2=10  ←→  Room 2 west  wall x1=10  (shared!)
+const ROOMS=[
+  {name:'Entrance Hall', cx:0,  cz:0,   hw:8,  hd:8,  wallCol:0x7a5c14, floorCol:0x2d2010},
+  {name:'Guard Chamber', cx:0,  cz:-18, hw:10, hd:10, wallCol:0x3a3a5a, floorCol:0x1a1a28},
+  {name:'Final Sanctum', cx:22, cz:-18, hw:12, hd:12, wallCol:0x5a1010, floorCol:0x200808},
+];
+const PASS_Z=-8, PASS_CX=0, PASS_HW=1.7;           // open passage
+const LDOOR_X=10, LDOOR_CZ=-18, LDOOR_HD=1.8;       // locked door
+
+// ═══ ENEMY TEMPLATES ═════════════════════════════════════════════
+const ED={
+  slime:   {label:'Slime',   hp:40, spd:2.6,det:10,dmg:8, rate:1.5,rng:1.2,col:0x22bb33,ew:.65,eh:.5,ed:.65},
+  skeleton:{label:'Skeleton',hp:70, spd:4.0,det:14,dmg:15,rate:1.0,rng:1.4,col:0xccccaa,ew:.55,eh:1.6,ed:.55},
+  boss:    {label:'Boss',    hp:200,spd:3.5,det:18,dmg:25,rate:0.9,rng:1.6,col:0xcc2222,ew:1.1,eh:1.9,ed:1.1},
+};
+const SPAWNS=[
+  {t:'slime',   rm:0,x:4,   z:4  },             // Room0 — tutorial slime
+  {t:'slime',   rm:1,x:-5,  z:-12},             // Room1 — slime 1
+  {t:'slime',   rm:1,x:4,   z:-22},             // Room1 — slime 2
+  {t:'skeleton',rm:1,x:-3,  z:-18},             // Room1 — skeleton guard
+  {t:'skeleton',rm:2,x:16,  z:-12},             // Room2 — skeleton 1
+  {t:'skeleton',rm:2,x:30,  z:-24},             // Room2 — skeleton 2
+  {t:'boss',    rm:2,x:22,  z:-18},             // Room2 — BOSS
+];
+
+// ═══ MISSIONS ════════════════════════════════════════════════════
+const M=[
+  {id:'enter1',  txt:'Reach the Guard Chamber'},
+  {id:'key',     txt:'Find the Golden Key'},
+  {id:'clear1',  txt:'Clear the Guard Chamber (0/3)'},
+  {id:'unlock',  txt:'Unlock the Sanctum Door'},
+  {id:'boss',    txt:'Slay the Skeleton Boss'},
+  {id:'orb',     txt:'Claim the Victory Orb'},
+];
+let mDone={};
+
+// ═══ GLOBALS ═════════════════════════════════════════════════════
+let renderer,camera,scene,controls;
+let walls=[],enemies=[],pickups=[],torches=[];
+let doorMeshes=[],doorWall=null,doorOpen=false,doorGlow;
+let pl,kb={},elapsed=0,dmgFlash=0,active=false,won=false,lastT=0,flashTid=null,mnoteTid=null;
+
+const $=id=>document.getElementById(id);
+function fmt(s){const m=Math.floor(s/60).toString().padStart(2,'0');return m+':'+(s%60).toFixed(1).padStart(4,'0');}
+function showFlash(txt,col,dur=1800){
+  $('flash').textContent=txt; $('flash').style.color=col; $('flash').style.display='block';
+  clearTimeout(flashTid); flashTid=setTimeout(()=>$('flash').style.display='none',dur);
+}
+function notifyMission(txt){
+  $('mnote-text').textContent=txt; $('mnote').style.display='block';
+  clearTimeout(mnoteTid); mnoteTid=setTimeout(()=>$('mnote').style.display='none',2600);
+}
+function completeMission(id){
+  if(mDone[id]) return;
+  mDone[id]=true;
+  const m=M.find(x=>x.id===id);
+  if(m) notifyMission(m.txt);
+  renderMissions();
+}
+function renderMissions(){
+  const first=M.findIndex(x=>!mDone[x.id]);
+  $('mlines').innerHTML=M.map((m,i)=>{
+    const done=mDone[m.id];
+    const isCurrent=(i===first);
+    const cls=done?'done':isCurrent?'active':'locked';
+    const chk=done?'✓':isCurrent?'▶':'·';
+    return `<div class="mline ${cls}"><span class="mchk">${chk}</span><span>${m.txt}</span></div>`;
+  }).join('');
+}
+
+// ═══ LIGHTING HELPERS ════════════════════════════════════════════
+function mkLight(col,intensity,dist,x,y,z){
+  const l=new THREE.PointLight(col,intensity,dist,1); // decay=1 (linear) for reliability
+  l.position.set(x,y,z);
+  scene.add(l);
+  return l;
+}
+
+// ═══ GEOMETRY HELPERS ════════════════════════════════════════════
+function cut(lo,hi,gaps){
+  let p=[lo,hi];
+  gaps.forEach(g=>{const a=Math.max(lo,g.a),b=Math.min(hi,g.b);if(a<b)p.push(a,b);});
+  p=[...new Set(p)].sort((a,b)=>a-b);
+  const out=[];
+  for(let i=0;i<p.length-1;i++){
+    const m=(p[i]+p[i+1])/2;
+    if(!gaps.some(g=>m>=g.a&&m<=g.b)) out.push([p[i],p[i+1]]);
+  }
+  return out;
+}
+function mkBox(sx,sy,sz,mat,x,y,z,cast,recv){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);
+  m.position.set(x,y,z); if(cast)m.castShadow=true; if(recv)m.receiveShadow=true;
+  scene.add(m); return m;
+}
+function wallX(x1,x2,z,t,mat,gapsX){
+  cut(x1,x2,gapsX.map(g=>({a:g.cx-g.hw,b:g.cx+g.hw}))).forEach(([a,b])=>{
+    mkBox(b-a,WALL_H,t,mat,(a+b)/2,WALL_H/2,z,true,true);
+    walls.push({x1:a,z1:z-t/2,x2:b,z2:z+t/2});
+  });
+}
+function wallZ(z1,z2,x,t,mat,gapsZ){
+  cut(z1,z2,gapsZ.map(g=>({a:g.cz-g.hd,b:g.cz+g.hd}))).forEach(([a,b])=>{
+    mkBox(t,WALL_H,b-a,mat,x,WALL_H/2,(a+b)/2,true,true);
+    walls.push({x1:x-t/2,z1:a,x2:x+t/2,z2:b});
+  });
+}
+function torch(x,z){
+  const mat=new THREE.MeshLambertMaterial({color:0xffaa44,emissive:0xff6600,emissiveIntensity:1});
+  mkBox(.12,.38,.12,mat,x,1.9,z,false,false);
+  const l=mkLight(0xff8800,2.2,11,x,2.3,z);
+  torches.push({l,base:2.2,ph:Math.random()*Math.PI*2});
+}
+
+// ═══ BUILD ROOMS ═════════════════════════════════════════════════
+function buildRooms(){
+  const t=.28;
+  ROOMS.forEach((r,ri)=>{
+    const wMat=new THREE.MeshLambertMaterial({color:r.wallCol});
+    const fMat=new THREE.MeshLambertMaterial({color:r.floorCol});
+    const cMat=new THREE.MeshLambertMaterial({color:0x0a0a12});
+    const x1=r.cx-r.hw, x2=r.cx+r.hw, z1=r.cz-r.hd, z2=r.cz+r.hd;
+
+    mkBox(r.hw*2,.22,r.hd*2,fMat, r.cx,-.11,r.cz, false,true);   // floor
+    mkBox(r.hw*2,.22,r.hd*2,cMat, r.cx,WALL_H+.11,r.cz,false,false); // ceiling
+
+    // Strong central ceiling light
+    mkLight(0xfff5dd, 2.8, r.hw*2.4, r.cx, WALL_H*.8, r.cz);
+    // Warm fill from floor level
+    mkLight(0xdd8833, 1.2, r.hw*2.0, r.cx, 0.5, r.cz);
+    // Torches at two corners
+    torch(x1+1.5, z1+1.5);
+    torch(x2-1.5, z2-1.5);
+
+    const gN=[],gS=[],gE=[],gW=[];
+    // Passage (shared wall at z=-8)
+    if(Math.abs(z1-PASS_Z)<.05) gN.push({cx:PASS_CX,hw:PASS_HW});
+    if(Math.abs(z2-PASS_Z)<.05) gS.push({cx:PASS_CX,hw:PASS_HW});
+    // Locked door (shared wall at x=10)
+    if(ri===1) gE.push({cz:LDOOR_CZ,hd:LDOOR_HD});
+    if(ri===2) gW.push({cz:LDOOR_CZ,hd:LDOOR_HD});
+
+    wallX(x1,x2,z1,t,wMat,gN);
+    wallX(x1,x2,z2,t,wMat,gS);
+    wallZ(z1,z2,x1,t,wMat,gW);
+    wallZ(z1,z2,x2,t,wMat,gE);
+  });
+
+  // Locked golden door
+  const ldMat=new THREE.MeshLambertMaterial({color:0xcc9900,emissive:0x554400,emissiveIntensity:1});
+  const lx=LDOOR_X, t2=.28;
+  const gz1=ROOMS[1].cz-ROOMS[1].hd, gz2=ROOMS[1].cz+ROOMS[1].hd;
+  doorMeshes=[];
+  cut(gz1,gz2,[{a:LDOOR_CZ-LDOOR_HD,b:LDOOR_CZ+LDOOR_HD}]).forEach(([a,b])=>{
+    const m=mkBox(t2,WALL_H,b-a,ldMat,lx,WALL_H/2,(a+b)/2,true,true);
+    doorMeshes.push(m);
+  });
+  doorWall={x1:lx-t2/2,z1:gz1,x2:lx+t2/2,z2:gz2,isDoor:true};
+  walls.push(doorWall);
+  doorGlow=mkLight(0xffaa00,1.8,6,lx,WALL_H/2,LDOOR_CZ);
+}
+
+// ═══ BUILD ENEMIES ════════════════════════════════════════════════
+function buildEnemies(){
+  enemies=[];
+  SPAWNS.forEach((sp,i)=>{
+    const d=ED[sp.t];
+    const mat=new THREE.MeshLambertMaterial({color:d.col,emissive:d.col,emissiveIntensity:.18});
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(d.ew,d.eh,d.ed),mat);
+    mesh.position.set(sp.x,d.eh/2,sp.z); mesh.castShadow=true; scene.add(mesh);
+    const eyeCol=sp.t==='boss'?0xff0000:sp.t==='skeleton'?0x8888ff:0xffee00;
+    const eye=mkLight(eyeCol,.8,3.5,sp.x,sp.z+d.eh*.35,sp.z);
+    enemies.push({i,t:sp.t,d,mesh,eye,hp:d.hp,pos:mesh.position,
+      st:'idle',acd:0,pt:new THREE.Vector3(sp.x,d.eh/2,sp.z),
+      ptim:Math.random()*2,su:0,rm:sp.rm,alive:true});
+  });
+}
+function enemyCount(rm,type){return enemies.filter(e=>e.rm===rm&&(type?e.t===type:true)&&!e.alive===false&&e.st!=='dead').length;}
+
+// ═══ BUILD PICKUPS ════════════════════════════════════════════════
+function buildPickups(){
+  pickups=[];
+  // Golden Key in Room1
+  const km=new THREE.MeshLambertMaterial({color:0xffcc00,emissive:0xffaa00,emissiveIntensity:.8});
+  const kM=new THREE.Mesh(new THREE.TorusGeometry(.28,.09,8,16),km);
+  kM.position.set(-4,.9,-18); kM.rotation.x=Math.PI/2; scene.add(kM);
+  const kL=mkLight(0xffcc00,1.6,5,-4,1.2,-18);
+  pickups.push({id:'key',label:'Golden Key',mesh:kM,light:kL,col:false});
+
+  // Victory Orb in Room2
+  const om=new THREE.MeshLambertMaterial({color:0x00ccff,emissive:0x0088cc,emissiveIntensity:1.2});
+  const oM=new THREE.Mesh(new THREE.SphereGeometry(.42,16,16),om);
+  oM.position.set(22,1.1,-18); scene.add(oM);
+  const oL=mkLight(0x00ccff,2.0,7,22,1.5,-18);
+  pickups.push({id:'orb',label:'Victory Orb',mesh:oM,light:oL,col:false});
+
+  // 3 health packs spread across rooms
+  [[5,-4,0],[-4,-17,1],[18,-12,2]].forEach(([x,z,rm])=>{
+    const hm=new THREE.MeshLambertMaterial({color:0xff2244,emissive:0xcc0022,emissiveIntensity:.8});
+    const hM=new THREE.Mesh(new THREE.BoxGeometry(.42,.42,.42),hm);
+    hM.position.set(x,.42,z); hM.rotation.y=Math.PI/4; scene.add(hM);
+    const hL=mkLight(0xff0033,.9,4,x,.7,z);
+    pickups.push({id:'hp'+x+'_'+z,label:'Health Pack (+35)',mesh:hM,light:hL,col:false,isHp:true,heal:35});
+  });
+
+  // Skull collectibles (bonus — show count in mission)
+  [[-6,4,0],[7,-22,1]].forEach(([x,z,rm])=>{
+    const sm=new THREE.MeshLambertMaterial({color:0xbbbbaa,emissive:0x445566,emissiveIntensity:.4});
+    const sM=new THREE.Mesh(new THREE.SphereGeometry(.22,8,8),sm);
+    sM.position.set(x,.5,z); scene.add(sM);
+    const sL=mkLight(0x8899cc,.5,3,x,.8,z);
+    pickups.push({id:'skull'+x,label:'Ancient Skull',mesh:sM,light:sL,col:false,isSkull:true});
+  });
+}
+
+// ═══ AABB RESOLVE ═════════════════════════════════════════════════
+function resolve(pos){
+  walls.forEach(w=>{
+    if(w.isDoor&&doorOpen) return;
+    const cx=(w.x1+w.x2)/2, cz=(w.z1+w.z2)/2;
+    const hw=(w.x2-w.x1)/2, hd=(w.z2-w.z1)/2;
+    const dx=pos.x-cx, dz=pos.z-cz;
+    const ox=hw+PR-Math.abs(dx), oz=hd+PR-Math.abs(dz);
+    if(ox>0&&oz>0){if(ox<oz)pos.x+=ox*Math.sign(dx);else pos.z+=oz*Math.sign(dz);}
+  });
+}
+
+// ═══ PLAYER ═══════════════════════════════════════════════════════
+function resetPlayer(){
+  pl={pos:new THREE.Vector3(0,EYE_H,6),vel:new THREE.Vector3(),
+      onGround:true,hp:100,maxHp:100,keys:[],room:0,prevRoom:-1,invUntil:0};
+}
+function updatePlayer(dt){
+  const cam=controls.getObject();
+  const fwd=new THREE.Vector3(); cam.getWorldDirection(fwd); fwd.y=0; fwd.normalize();
+  const right=new THREE.Vector3().crossVectors(fwd,new THREE.Vector3(0,1,0)).normalize();
+  let mv=new THREE.Vector3();
+  if(kb.KeyW||kb.ArrowUp)    mv.add(fwd);
+  if(kb.KeyS||kb.ArrowDown)  mv.sub(fwd);
+  if(kb.KeyA||kb.ArrowLeft)  mv.sub(right);
+  if(kb.KeyD||kb.ArrowRight) mv.add(right);
+  if(mv.length()>0) mv.normalize().multiplyScalar(SPD);
+  pl.vel.x=mv.x; pl.vel.z=mv.z;
+  if(!pl.onGround)pl.vel.y-=GRAV*dt; else pl.vel.y=Math.max(pl.vel.y,0);
+  pl.pos.x+=pl.vel.x*dt; resolve(pl.pos);
+  pl.pos.z+=pl.vel.z*dt; resolve(pl.pos);
+  pl.pos.y+=pl.vel.y*dt;
+  if(pl.pos.y<=EYE_H){pl.pos.y=EYE_H;pl.vel.y=0;pl.onGround=true;}
+  if(pl.pos.y>=WALL_H-.3){pl.pos.y=WALL_H-.3;pl.vel.y=0;}
+  cam.position.copy(pl.pos);
+  // room detection
+  const prev=pl.room;
+  ROOMS.forEach((r,i)=>{if(pl.pos.x>r.cx-r.hw&&pl.pos.x<r.cx+r.hw&&pl.pos.z>r.cz-r.hd&&pl.pos.z<r.cz+r.hd)pl.room=i;});
+  if(pl.room!==prev) onRoomEnter(pl.room);
+}
+function onRoomEnter(rm){
+  if(rm===1&&!mDone.enter1) completeMission('enter1');
+}
+
+// ═══ ENEMIES ══════════════════════════════════════════════════════
+function updateEnemies(dt){
+  const pp=pl.pos, now=performance.now()/1000;
+  enemies.forEach(en=>{
+    if(en.st==='dead') return;
+    const dx=pp.x-en.pos.x, dz=pp.z-en.pos.z, dist=Math.sqrt(dx*dx+dz*dz);
+    en.acd=Math.max(0,en.acd-dt);
+    switch(en.st){
+      case 'idle':
+        en.ptim-=dt;
+        if(en.ptim<=0){
+          en.st='patrol';
+          const r=ROOMS[en.rm];
+          en.pt.set(r.cx+(Math.random()-.5)*r.hw*1.4, en.d.eh/2, r.cz+(Math.random()-.5)*r.hd*1.4);
+          en.ptim=3+Math.random()*3;
+        }
+        if(dist<en.d.det) en.st='chase';
+        break;
+      case 'patrol':{
+        const tx=en.pt.x-en.pos.x, tz=en.pt.z-en.pos.z, td=Math.sqrt(tx*tx+tz*tz);
+        if(td>.5){en.pos.x+=tx/td*en.d.spd*.5*dt; en.pos.z+=tz/td*en.d.spd*.5*dt;}
+        else{en.st='idle'; en.ptim=2+Math.random()*2;}
+        if(dist<en.d.det) en.st='chase';
+        break;}
+      case 'chase':
+        if(dist>en.d.det*1.5){en.st='idle';en.ptim=1;break;}
+        if(dist<en.d.rng){en.st='attack';break;}
+        if(now>en.su){en.pos.x+=dx/dist*en.d.spd*dt; en.pos.z+=dz/dist*en.d.spd*dt;}
+        break;
+      case 'attack':
+        if(dist>en.d.rng*1.6){en.st='chase';break;}
+        if(en.acd<=0){
+          en.acd=en.d.rate;
+          const n2=performance.now()/1000;
+          if(n2>pl.invUntil){
+            pl.hp=Math.max(0,pl.hp-en.d.dmg); pl.invUntil=n2+.65; dmgFlash=1;
+            if(pl.hp<=0){active=false;setTimeout(()=>endGame(false),600);}
+          }
+        }
+        break;
+    }
+    en.mesh.position.copy(en.pos);
+    en.mesh.rotation.y=Math.atan2(dx,dz);
+    en.eye.position.copy(en.pos); en.eye.position.y+=en.d.eh*.38;
+    en.mesh.position.y=en.d.eh/2+Math.sin(elapsed*2.8+en.i)*.05;
+  });
+
+  // Mission: clear Room1 (all 3 enemies: 2 slimes + 1 skeleton)
+  if(!mDone.clear1){
+    const alive1=enemies.filter(e=>e.rm===1&&e.st!=='dead').length;
+    // update text dynamically
+    const total1=enemies.filter(e=>e.rm===1).length;
+    const idx=M.findIndex(x=>x.id==='clear1');
+    if(idx>=0) M[idx].txt=`Clear the Guard Chamber (${total1-alive1}/${total1})`;
+    if(alive1===0) completeMission('clear1');
+    else renderMissions();
+  }
+  // Mission: boss killed
+  if(!mDone.boss&&enemies.find(e=>e.t==='boss'&&e.st==='dead')) completeMission('boss');
+}
+
+// ═══ PICKUPS ══════════════════════════════════════════════════════
+function updatePickups(){
+  pickups.forEach(pk=>{
+    if(pk.col) return;
+    pk.mesh.rotation.y+=.025;
+    const dx=pl.pos.x-pk.mesh.position.x, dz=pl.pos.z-pk.mesh.position.z, dy=pl.pos.y-pk.mesh.position.y;
+    if(Math.sqrt(dx*dx+dz*dz+dy*dy)<IR){
+      pk.col=true; scene.remove(pk.mesh); scene.remove(pk.light);
+      if(pk.isHp){
+        pl.hp=Math.min(pl.maxHp,pl.hp+pk.heal);
+        showFlash('+35 HP','#ff4466',1400);
+      } else if(pk.isSkull){
+        showFlash('Ancient Skull!','#8899cc',1200);
+      } else {
+        pl.keys.push(pk.id);
+        if(pk.id==='key'){
+          $('inv-key').style.display='block'; $('inv-empty').style.display='none';
+          completeMission('key');
+        }
+        if(pk.id==='orb'){won=true;active=false;completeMission('orb');setTimeout(()=>endGame(true),900);}
+        showFlash('Picked up '+pk.label,'#ffcc00',2000);
+      }
+    }
+  });
+}
+
+// ═══ INTERACT (E) ═════════════════════════════════════════════════
+function interact(){
+  if(doorOpen||!pl.keys.includes('key')) return;
+  const dx=pl.pos.x-LDOOR_X, dz=pl.pos.z-LDOOR_CZ;
+  if(Math.sqrt(dx*dx+dz*dz)<IR+1.8){
+    doorOpen=true;
+    doorMeshes.forEach(m=>scene.remove(m));
+    const idx=walls.indexOf(doorWall); if(idx>=0)walls.splice(idx,1);
+    doorGlow.intensity=.5;
+    $('inv-door').style.display='block';
+    completeMission('unlock');
+    showFlash('SANCTUM UNLOCKED','#ffcc00',2500);
+  }
+}
+
+// ═══ HUD UPDATE ═══════════════════════════════════════════════════
+function updateHUD(){
+  const pct=pl.hp/pl.maxHp;
+  const col=pct>.6?'#22cc55':pct>.3?'#ffcc00':'#ff2244';
+  $('hp-f').style.width=(pct*100)+'%'; $('hp-f').style.background=col;
+  $('hp-t').textContent=pl.hp+' / '+pl.maxHp;
+  $('rname').textContent=ROOMS[pl.room].name;
+  $('timer').textContent=fmt(elapsed);
+  const alive=enemies.filter(e=>e.st!=='dead').length;
+  $('en-val').textContent=alive+' / '+enemies.length;
+  const hasKey=pl.keys.includes('key');
+  if(!doorOpen&&hasKey){
+    const dx=pl.pos.x-LDOOR_X, dz=pl.pos.z-LDOOR_CZ;
+    $('hint').textContent='Press E — unlock the golden door';
+    $('hint').style.display=Math.sqrt(dx*dx+dz*dz)<IR+2?'block':'none';
+  } else $('hint').style.display='none';
+}
+
+// ═══ GAME END ═════════════════════════════════════════════════════
+function endGame(win){
+  $('hud').style.display='none'; $('xh').style.display='none'; $('ctip').style.display='none';
+  $('fin-title').textContent=win?'⚔  VICTORY  ⚔':'💀  DEFEATED';
+  $('fin-title').style.color=win?'#ffdd00':'#8899ff';
+  $('fin-sub').textContent=win?'You claimed the Victory Orb and escaped!':'The darkness claimed you…';
+  const comp=Object.keys(mDone).length;
+  $('fin-time').textContent=`Time: ${fmt(elapsed)}   |   ${comp}/${M.length} missions`;
+  $('fov').style.display='flex'; controls.unlock();
+}
+
+// ═══ INIT ═════════════════════════════════════════════════════════
+function initAll(){
+  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.toneMapping=THREE.LinearToneMapping;  // most reliable for lambert+pointlights
+  renderer.toneMappingExposure=1.4;
+  document.body.appendChild(renderer.domElement);
+
+  scene=new THREE.Scene();
+  scene.fog=new THREE.FogExp2(0x000000,.035);
+  scene.background=new THREE.Color(0x000000);
+
+  camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,80);
+
+  // ── HEMISPHERE + AMBIENT — ensures nothing is pitch black ──
+  scene.add(new THREE.HemisphereLight(0x334455,0x221100,0.8)); // sky/ground
+  scene.add(new THREE.AmbientLight(0x222233,0.6));
+
+  controls=new PointerLockControls(camera,renderer.domElement);
+  scene.add(controls.getObject());
+  controls.addEventListener('lock',()=>{$('ctip').style.display='none';if(!active&&!won)active=true;});
+  controls.addEventListener('unlock',()=>{if(active&&!won)$('ctip').style.display='block';});
+
+  document.addEventListener('keydown',ev=>{
+    kb[ev.code]=true;
+    if(ev.code==='Space'&&pl.onGround){pl.vel.y=JV;pl.onGround=false;}
+    if(ev.code==='KeyE') interact();
+    if(['Space','KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(ev.code))
+      ev.preventDefault();
+  });
+  document.addEventListener('keyup',ev=>{ delete kb[ev.code]; });
+  window.addEventListener('resize',()=>{
+    camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+  });
+
+  buildRooms(); buildEnemies(); buildPickups();
+  resetPlayer();
+  camera.position.copy(pl.pos);
+  controls.getObject().position.copy(pl.pos);
+  renderMissions();
+}
+
+function clearScene(){
+  const keep=[]; // keep lights added by buildRooms that are children of scene
+  while(scene.children.length) scene.remove(scene.children[0]);
+}
+
+function resetAll(){
+  clearScene();
+  walls=[]; torches=[]; doorMeshes=[]; doorOpen=false; doorWall=null;
+  mDone={}; elapsed=0; dmgFlash=0; won=false; kb={};
+  // Re-add base lights
+  scene.add(new THREE.HemisphereLight(0x334455,0x221100,.8));
+  scene.add(new THREE.AmbientLight(0x222233,.6));
+  scene.add(controls.getObject());
+  buildRooms(); buildEnemies(); buildPickups();
+  resetPlayer();
+  camera.position.copy(pl.pos);
+  controls.getObject().position.copy(pl.pos);
+  $('inv-key').style.display='none'; $('inv-door').style.display='none'; $('inv-empty').style.display='block';
+  M[2].txt='Clear the Guard Chamber (0/3)'; // reset dynamic text
+  renderMissions();
+}
+
+// ═══ LOOP ═════════════════════════════════════════════════════════
+function loop(){
+  requestAnimationFrame(loop);
+  const now=performance.now()/1000;
+  const dt=Math.min(now-(lastT||now),.05); lastT=now;
+  if(active&&!won){
+    elapsed+=dt;
+    updatePlayer(dt);
+    updateEnemies(dt);
+    updatePickups();
+    torches.forEach(t=>{t.ph+=dt*(2.5+Math.random()*2);t.l.intensity=t.base+Math.sin(t.ph)*.55;});
+    updateHUD();
+  }
+  dmgFlash=Math.max(0,dmgFlash-dt*3);
+  $('dmg').style.opacity=dmgFlash>.05?Math.min(dmgFlash*.8,.8):0;
+  renderer.render(scene,camera);
+}
+
+// ═══ BUTTONS ══════════════════════════════════════════════════════
+$('btn-start').addEventListener('click',()=>{
+  initAll();
+  $('sov').style.display='none';
+  $('hud').style.display='block';
+  $('xh').style.display='block';
+  $('ctip').style.display='block';
+  loop();
+  controls.lock();
+});
+$('btn-again').addEventListener('click',()=>{
+  $('fov').style.display='none';
+  $('hud').style.display='block'; $('xh').style.display='block';
+  resetAll(); active=true; controls.lock();
+});
+$('btn-menu').addEventListener('click',()=>{
+  $('fov').style.display='none'; $('sov').style.display='flex';
+  resetAll();
+});
+</script>
+</body>
+</html>

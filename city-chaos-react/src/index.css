@@ -1,0 +1,188 @@
+/* Reset */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: #000;
+  overflow: hidden;
+  font-family: 'Segoe UI', sans-serif;
+  color: #fff;
+}
+
+/* ── Layout shells ─────────────────────────────────────── */
+.app-root {
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+  overflow: hidden;
+}
+
+.game-container {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+
+.game-container canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* ── HUD ───────────────────────────────────────────────── */
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Wanted stars */
+.wanted {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+}
+.star {
+  font-size: 22px;
+  color: #333;
+  transition: color 0.2s, text-shadow 0.2s;
+}
+.star.on {
+  color: #ff3333;
+  text-shadow: 0 0 10px #ff3333;
+}
+
+/* Money */
+.money-display {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  background: rgba(0,0,0,0.55);
+  border: 1px solid rgba(255,215,0,0.3);
+  border-radius: 8px;
+  padding: 6px 14px;
+  color: #ffd700;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* Health bar */
+.bars {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bar-row   { display: flex; align-items: center; gap: 8px; }
+.bar-label { color: #aaa; font-size: 11px; width: 16px; }
+.bar-bg    { width: 140px; height: 10px; background: rgba(255,255,255,0.1); border-radius: 5px; border: 1px solid rgba(255,255,255,0.15); }
+.bar-fill  { height: 100%; border-radius: 5px; transition: width 0.2s; }
+.health-fill { background: linear-gradient(90deg, #ff4444, #ff8888); }
+
+/* Speedometer */
+.speed-box {
+  position: absolute;
+  bottom: 20px;
+  right: 160px;
+  background: rgba(0,0,0,0.55);
+  border: 1px solid rgba(94,249,255,0.25);
+  border-radius: 10px;
+  padding: 8px 16px;
+  color: #5ef9ff;
+  font-size: 28px;
+  font-weight: 700;
+  text-align: center;
+  min-width: 72px;
+}
+.speed-label { font-size: 10px; color: #aaa; text-align: center; }
+
+/* Weather */
+.weather-box {
+  position: absolute;
+  bottom: 90px;
+  right: 20px;
+  background: rgba(0,0,0,0.55);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 8px;
+  padding: 5px 12px;
+  color: #eee;
+  font-size: 13px;
+  font-family: monospace;
+  letter-spacing: 1px;
+}
+.weather-hint { font-size: 10px; color: #aaa; margin-left: 6px; }
+
+/* Minimap */
+.minimap {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  width: 128px;
+  height: 128px;
+  border-radius: 8px;
+  border: 1px solid rgba(157,211,255,0.25);
+  overflow: hidden;
+}
+.minimap canvas { display: block; }
+
+/* Controls hint */
+.controls {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(255,255,255,0.35);
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ── Overlay screens ───────────────────────────────────── */
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0,0,0,0.88);
+  z-index: 10;
+}
+.screen h1 {
+  font-size: 64px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  margin-bottom: 12px;
+}
+.screen p {
+  color: #aaa;
+  margin-bottom: 32px;
+  font-size: 16px;
+  text-align: center;
+  max-width: 420px;
+}
+
+.start-screen  h1 { color: #5ef9ff; text-shadow: 0 0 30px #5ef9ff; }
+.win-screen    h1 { color: #ffd700; text-shadow: 0 0 30px #ffd700; }
+.wasted-screen h1 { color: #ff3333; text-shadow: 0 0 30px #ff3333; }
+
+.btn {
+  padding: 14px 40px;
+  font-size: 18px;
+  font-weight: 700;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  background: linear-gradient(135deg, #5ef9ff, #3399cc);
+  color: #000;
+  letter-spacing: 1px;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.btn:hover  { transform: scale(1.06); box-shadow: 0 0 20px rgba(94,249,255,0.5); }
+.btn:active { transform: scale(0.97); }
